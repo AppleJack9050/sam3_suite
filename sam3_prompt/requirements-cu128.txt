@@ -1,0 +1,19 @@
+# Install order for sam3_prompt on RTX 5090 (sm_120, CUDA 12.8).
+# Run inside a fresh conda env (python 3.11 recommended).
+#
+# 1. PyTorch nightly cu128 (stable wheels lack reliable Blackwell coverage):
+#    pip install --pre torch torchvision --index-url https://download.pytorch.org/whl/nightly/cu128
+#
+# 2. Remaining deps (pinned in pyproject.toml):
+numpy
+pillow
+opencv-python
+transformers>=4.58,<6
+accelerate
+huggingface_hub
+#
+# 3. LaMa (skip --deps because its pins are over-restrictive on numpy/pillow):
+#    pip install --no-deps simple-lama-inpainting
+#
+# 4. This project:
+#    pip install -e .
