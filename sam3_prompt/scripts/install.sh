@@ -58,12 +58,12 @@ try:
     print("  ok: Sam3Processor config loaded (model weights NOT downloaded)")
 except Exception as e:
     print(f"  note: could not load Sam3Processor config: {e}")
-    print("  if this is a 401/403/gated error, run `huggingface-cli login`")
+    print("  if this is a 401/403/gated error, run `hf auth login`")
     print("  and accept the license at https://huggingface.co/facebook/sam3")
 PY
 
 echo
 echo "[install] done. Next steps:"
 echo "  conda activate ${ENV_NAME}"
-echo "  huggingface-cli login    # one-time, license-gated"
+echo "  hf auth login            # one-time, license-gated"
 echo "  sam3-remove --image your.jpg --prompt 'sky' --out your_no_sky.jpg"

@@ -44,7 +44,7 @@ class Sam3Segmenter:
             if any(k in msg for k in ("gated", "401", "403", "access", "restricted")):
                 raise RuntimeError(
                     f"{model_id} is gated on Hugging Face. Accept the license at "
-                    f"https://huggingface.co/{model_id} and run `huggingface-cli login`."
+                    f"https://huggingface.co/{model_id} and run `hf auth login`."
                 ) from e
             raise
         if device == "cpu":
