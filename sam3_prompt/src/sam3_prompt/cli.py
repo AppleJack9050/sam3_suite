@@ -10,6 +10,8 @@ from typing import Optional
 from .pipeline import (
     RemovalConfig,
     parse_fill_color,
+    run_extract,
+    run_extract_batch,
     run_removal,
     run_removal_batch,
     run_segment_only,
@@ -230,6 +232,125 @@ def segment_main(argv=None) -> int:
             file=sys.stderr,
         )
     return 0
+
+
+def extract_main(argv=None) -> int:
+    p = argparse.ArgumentParser(
+        prog="sam3-extract",
+        description="Extract a text-prompted region from an image using SAM 3. "
+                    "The masked region is kept; everything else becomes transparent "
+                    "(or filled with --bg).",
+    )
+    _shared_args(p)
+    p.add_argument("--out", type=Path, default=None,
+                   help="Output image path (use with --image). PNG recommended for transparency.")
+    p.add_argument("--input-dir", type=Path, default=None,
+                   help="Input folder of images for batch mode (use with --output-dir)")
+    p.add_argument("--output-dir", type=Path, default=None,
+                   help="Output folder for batch mode")
+    p.add_argument("--recursive", action="store_true", default=False,
+                   help="In batch mode, recurse into subdirectories")
+    p.add_argument("--save-mask", action="store_true", default=False,
+                   help="Also write <out>.mask.png (binary mask)")
+    p.add_argument("--save-overlay", action="store_true", default=False,
+                   help="Also write <out>.overlay.png (red-tinted mask preview)")
+    p.add_argument("--save-meta", action="store_true", default=False,
+                   help="Also write <out>.meta.json (run metadata)")
+    p.add_argument(
+        "--bg", type=str, default="transparent",
+        help="Color used to fill the UNmasked region. Default: transparent. "
+             "Values: transparent, black, white, #RRGGBB, or R,G,B[,A].",
+    )
+    args = p.parse_args(argv)
+    _check_input(args)
+
+    single = args.image is not None or args.out is not None
+    batch = args.input_dir is not None or args.output_dir is not None
+    if single and batch:
+        sys.exit("error: use either --image/--out (single) OR --input-dir/--output-dir (batch), not both")
+    if not single and not batch:
+        sys.exit("error: provide --image/--out (single) or --input-dir/--output-dir (batch)")
+    if single and (args.image is None or args.out is None):
+        sys.exit("error: --image and --out are both required for single mode")
+    if batch and (args.input_dir is None or args.output_dir is None):
+        sys.exit("error: --input-dir and --output-dir are both required for batch mode")
+    if batch and not args.input_dir.is_dir():
+        sys.exit(f"error: --input-dir is not a directory: {args.input_dir}")
+
+    # In extract mode, --bg=transparent means "no fill", everything else is a real color.
+    bg_spec = None if args.bg.strip().lower() == "transparent" else args.bg
+    # parse_fill_color treats this string the same way; for the transparent case we
+    # pass fill_color=None so apply_extract produces a fully transparent background.
+    try:
+        bg_color = parse_fill_color(bg_spec) if bg_spec is not None else None
+    except ValueError as e:
+        sys.exit(f"error: {e}")
+    cfg = RemovalConfig(
+        score_thr=args.score_thr,
+        mask_threshold=args.mask_threshold,
+        min_area=args.min_area,
+        dilate_px=args.dilate_px,
+        max_side=args.max_side,
+        save_mask=args.save_mask,
+        save_overlay=args.save_overlay,
+        save_meta=args.save_meta,
+        fill_color=bg_color,
+    )
+
+    from .segment import Sam3Segmenter
+
+    if args.verbose:
+        print(f"[sam3-extract] loading SAM 3 ({args.sam3_model}) on {args.device}...", file=sys.stderr)
+    try:
+        segmenter = Sam3Segmenter(args.sam3_model, device=args.device)
+    except (RuntimeError, ImportError) as e:
+        sys.exit(f"error: {e}")
+
+    want_alpha = cfg.fill_color is None or cfg.fill_color[3] < 255
+
+    if single:
+        if want_alpha and args.out.suffix.lower() not in (".png", ".webp", ".tiff", ".tif"):
+            print(
+                f"warning: transparent background requires an alpha-capable format; "
+                f"saving to {args.out.suffix or '<no ext>'} will drop transparency.",
+                file=sys.stderr,
+            )
+        try:
+            meta = run_extract(args.image, args.prompt, args.out, segmenter, cfg)
+        except RuntimeError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        if args.verbose:
+            print(
+                f"[sam3-extract] wrote {args.out}  "
+                f"(kept {meta['n_masks_kept']}/{meta['n_masks_raw']} masks)",
+                file=sys.stderr,
+            )
+        return 0
+
+    def _progress(idx, total, in_path, out_path, status, err):
+        if status == "ok":
+            print(f"[{idx}/{total}] {in_path}  ->  {out_path}", file=sys.stderr)
+        else:
+            print(f"[{idx}/{total}] {in_path}  ERROR: {err}  (continuing)", file=sys.stderr)
+
+    try:
+        summary = run_extract_batch(
+            args.input_dir, args.prompt, args.output_dir,
+            segmenter, cfg,
+            recursive=args.recursive,
+            on_progress=_progress if args.verbose else None,
+        )
+    except (RuntimeError, NotADirectoryError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
+    print(
+        f"[sam3-extract] batch done: {summary['processed']}/{summary['total']} processed, "
+        f"{len(summary['errors'])} errors -> {summary['out_dir']}",
+        file=sys.stderr,
+    )
+    return 0 if not summary["errors"] else 1
 
 
 def main(argv=None) -> int:

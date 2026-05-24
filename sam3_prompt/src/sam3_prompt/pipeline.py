@@ -80,6 +80,35 @@ def apply_fill(image: Image.Image, mask: np.ndarray, rgba: RGBA) -> Image.Image:
     return Image.fromarray(arr, mode="RGB")
 
 
+def apply_extract(
+    image: Image.Image,
+    mask: np.ndarray,
+    bg_color: Optional[RGBA] = None,
+) -> Image.Image:
+    """Keep only masked (255) pixels; replace the rest with `bg_color`.
+
+    bg_color=None or alpha<255 -> RGBA output (unmasked region transparent or tinted).
+    bg_color opaque             -> RGB output with the background filled solid.
+    """
+    rgb = np.array(image.convert("RGB"))
+    m = mask > 0
+    if bg_color is None or bg_color[3] < 255:
+        h, w = rgb.shape[:2]
+        out = np.zeros((h, w, 4), dtype=np.uint8)
+        out[m, :3] = rgb[m]
+        out[m, 3] = 255
+        if bg_color is not None:
+            inv = ~m
+            out[inv, 0] = bg_color[0]
+            out[inv, 1] = bg_color[1]
+            out[inv, 2] = bg_color[2]
+            out[inv, 3] = bg_color[3]
+        return Image.fromarray(out, mode="RGBA")
+    out = rgb.copy()
+    out[~m] = list(bg_color[:3])
+    return Image.fromarray(out, mode="RGB")
+
+
 def build_mask(seg_result, cfg: RemovalConfig) -> np.ndarray:
     """Combine SAM 3 instance masks into one uint8 [H, W] mask (255 = remove)."""
     if len(seg_result.masks) == 0:
@@ -207,6 +236,109 @@ def run_removal_batch(
 
         try:
             run_removal(in_path, prompt, out_path, segmenter, inpainter, cfg)
+            processed.append(str(out_path))
+            if on_progress is not None:
+                on_progress(idx, total, in_path, out_path, "ok", None)
+        except RuntimeError as e:
+            errors.append({"image": str(in_path), "error": str(e)})
+            if on_progress is not None:
+                on_progress(idx, total, in_path, out_path, "error", str(e))
+
+    return {
+        "total": total,
+        "processed": len(processed),
+        "errors": errors,
+        "out_dir": str(output_dir),
+    }
+
+
+def run_extract(
+    image_path,
+    prompt: str,
+    out_path,
+    segmenter,
+    cfg: Optional[RemovalConfig] = None,
+) -> dict:
+    """Write an image containing ONLY the masked region (rest transparent or `cfg.fill_color`)."""
+    cfg = cfg or RemovalConfig()
+    image_path = Path(image_path)
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    image = Image.open(image_path).convert("RGB")
+    seg = segmenter.segment(
+        image,
+        prompt,
+        score_thr=cfg.score_thr,
+        mask_threshold=cfg.mask_threshold,
+    )
+    mask = build_mask(seg, cfg)
+    mask_pil = Image.fromarray(mask, mode="L")
+
+    out_img = apply_extract(image, mask, cfg.fill_color)
+    out_img.save(out_path)
+
+    if cfg.save_mask:
+        mask_pil.save(str(out_path) + ".mask.png")
+    if cfg.save_overlay:
+        ov = mask_utils.overlay(np.array(image), mask)
+        Image.fromarray(ov).save(str(out_path) + ".overlay.png")
+
+    if cfg.fill_color is None:
+        mode = "extract(transparent)"
+    else:
+        mode = f"extract(bg={','.join(str(c) for c in cfg.fill_color)})"
+    meta = {
+        "image": str(image_path),
+        "prompt": prompt,
+        "out": str(out_path),
+        "mode": mode,
+        "n_masks_raw": int(len(seg.masks)),
+        "n_masks_kept": int((seg.scores >= cfg.score_thr).sum()) if len(seg.scores) else 0,
+        "scores": [float(s) for s in seg.scores.tolist()],
+        "config": asdict(cfg),
+    }
+    if cfg.save_meta:
+        with open(str(out_path) + ".meta.json", "w") as f:
+            json.dump(meta, f, indent=2)
+    return meta
+
+
+def run_extract_batch(
+    input_dir,
+    prompt: str,
+    output_dir,
+    segmenter,
+    cfg: Optional[RemovalConfig] = None,
+    recursive: bool = False,
+    on_progress=None,
+) -> dict:
+    """Apply `run_extract` to every image in `input_dir`. Mirrors `run_removal_batch`."""
+    cfg = cfg or RemovalConfig()
+    input_dir = Path(input_dir)
+    output_dir = Path(output_dir)
+    if not input_dir.is_dir():
+        raise NotADirectoryError(f"--input-dir is not a directory: {input_dir}")
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    paths = list(_iter_images(input_dir, recursive))
+    total = len(paths)
+    if total == 0:
+        return {"processed": 0, "errors": [], "total": 0, "out_dir": str(output_dir)}
+
+    want_alpha = cfg.fill_color is None or cfg.fill_color[3] < 255
+    processed: list[str] = []
+    errors: list[dict] = []
+
+    for idx, in_path in enumerate(paths, start=1):
+        rel = in_path.relative_to(input_dir)
+        out_name = rel
+        if want_alpha and rel.suffix.lower() != ".png":
+            out_name = rel.with_suffix(".png")
+        out_path = output_dir / out_name
+
+        try:
+            run_extract(in_path, prompt, out_path, segmenter, cfg)
             processed.append(str(out_path))
             if on_progress is not None:
                 on_progress(idx, total, in_path, out_path, "ok", None)

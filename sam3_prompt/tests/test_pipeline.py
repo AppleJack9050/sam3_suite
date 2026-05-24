@@ -307,6 +307,65 @@ def test_run_removal_batch_empty_dir(tmp_path: Path):
     assert summary["processed"] == 0
 
 
+def test_run_extract_transparent_keeps_masked_pixels(tmp_path: Path):
+    img_path = tmp_path / "in.png"
+    out_path = tmp_path / "out.png"
+    _write_solid_image(img_path)
+    mask2d = np.zeros((32, 32), dtype=bool)
+    mask2d[8:24, 8:24] = True
+
+    seg = _FakeSegmenter(mask2d, score=0.9)
+    cfg = pipeline.RemovalConfig(min_area=4, dilate_px=0, max_side=0)
+    meta = pipeline.run_extract(img_path, "thing", out_path, seg, cfg)
+    assert meta["mode"] == "extract(transparent)"
+
+    out = Image.open(out_path)
+    assert out.mode == "RGBA"
+    arr = np.array(out)
+    # Masked center: original color, fully opaque.
+    assert arr[16, 16, :3].tolist() == [200, 200, 200]
+    assert arr[16, 16, 3] == 255
+    # Unmasked corner: transparent.
+    assert arr[0, 0, 3] == 0
+
+
+def test_run_extract_with_bg_color_writes_rgb(tmp_path: Path):
+    img_path = tmp_path / "in.png"
+    out_path = tmp_path / "out.png"
+    _write_solid_image(img_path)
+    mask2d = np.zeros((32, 32), dtype=bool)
+    mask2d[8:24, 8:24] = True
+
+    seg = _FakeSegmenter(mask2d, score=0.9)
+    cfg = pipeline.RemovalConfig(
+        min_area=4, dilate_px=0, max_side=0,
+        fill_color=(0, 0, 0, 255),
+    )
+    meta = pipeline.run_extract(img_path, "thing", out_path, seg, cfg)
+    assert meta["mode"].startswith("extract(bg=")
+
+    arr = np.array(Image.open(out_path))
+    assert arr.shape[-1] == 3
+    assert arr[16, 16].tolist() == [200, 200, 200]  # masked: original
+    assert arr[0, 0].tolist() == [0, 0, 0]          # unmasked: black bg
+
+
+def test_run_extract_batch_transparent_forces_png_ext(tmp_path: Path):
+    in_dir = tmp_path / "in"
+    in_dir.mkdir()
+    _write_solid_image(in_dir / "shot.jpg")
+    out_dir = tmp_path / "out"
+
+    mask2d = np.zeros((32, 32), dtype=bool)
+    mask2d[8:24, 8:24] = True
+    seg = _FakeSegmenter(mask2d, score=0.9)
+    cfg = pipeline.RemovalConfig(min_area=4, dilate_px=0, max_side=0)  # fill_color=None
+    summary = pipeline.run_extract_batch(in_dir, "thing", out_dir, seg, cfg)
+    assert summary["processed"] == 1
+    assert (out_dir / "shot.png").exists()
+    assert not (out_dir / "shot.jpg").exists()
+
+
 def test_run_segment_only_writes_mask(tmp_path: Path):
     img_path = tmp_path / "in.png"
     out_mask = tmp_path / "mask.png"
