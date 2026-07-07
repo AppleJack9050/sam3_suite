@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(echo \"=== stump agent renders ===\"; ls /mnt/windows/sam3_cmp_data/work/runs/stump__agent/renders/test/ | head -20 *)",
+      "Read(//mnt/windows/sam3_cmp_data/datasets/stump/images/**)",
+      "Bash(/home/otter77/miniconda3/envs/sam3/bin/python /tmp/claude-1000/-home-otter77-git-project-sam3-comparsion/5c1abbbb-4eb3-4ebb-90c7-7dba714f18dd/scratchpad/perimg.py)",
+      "Bash(/home/otter77/miniconda3/envs/sam3/bin/python /tmp/claude-1000/-home-otter77-git-project-sam3-comparsion/5c1abbbb-4eb3-4ebb-90c7-7dba714f18dd/scratchpad/black.py)",
+      "Bash(/home/otter77/miniconda3/envs/sam3/bin/python /tmp/claude-1000/-home-otter77-git-project-sam3-comparsion/5c1abbbb-4eb3-4ebb-90c7-7dba714f18dd/scratchpad/analyze.py)",
+      "Bash(/home/otter77/miniconda3/envs/sam3/bin/python /tmp/claude-1000/-home-otter77-git-project-sam3-comparsion/5c1abbbb-4eb3-4ebb-90c7-7dba714f18dd/scratchpad/blackgt.py)",
+      "Bash(/home/otter77/miniconda3/envs/sam3/bin/python -)",
+      "Bash(/home/otter77/miniconda3/envs/sam3/bin/python /tmp/claude-1000/-home-otter77-git-project-sam3-comparsion/5c1abbbb-4eb3-4ebb-90c7-7dba714f18dd/scratchpad/blackviews.py)",
+      "Bash(/home/otter77/miniconda3/envs/sam3/bin/python 05_fair_metrics.py)"
+    ]
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "per_scene": [
+    {
+      "scene": "bicycle",
+      "mean_iou": 0.655,
+      "views_used": 25,
+      "views_total": 25,
+      "views_excluded": 0,
+      "psnr_fg_agent": 11.291,
+      "psnr_fg_prompt": 15.146,
+      "rmse_fg_agent": 0.2981,
+      "rmse_fg_prompt": 0.1909,
+      "psnr_naive_agent": 22.208,
+      "psnr_naive_prompt": 25.637,
+      "fair_winner": "prompt"
+    },
+    {
+      "scene": "garden",
+      "mean_iou": 0.944,
+      "views_used": 24,
+      "views_total": 24,
+      "views_excluded": 0,
+      "psnr_fg_agent": 18.357,
+      "psnr_fg_prompt": 24.929,
+      "rmse_fg_agent": 0.1335,
+      "rmse_fg_prompt": 0.0627,
+      "psnr_naive_agent": 24.967,
+      "psnr_naive_prompt": 26.728,
+      "fair_winner": "prompt"
+    },
+    {
+      "scene": "stump",
+      "mean_iou": 0.674,
+      "views_used": 13,
+      "views_total": 16,
+      "views_excluded": 3,
+      "psnr_fg_agent": 22.217,
+      "psnr_fg_prompt": 24.783,
+      "rmse_fg_agent": 0.0816,
+      "rmse_fg_prompt": 0.0639,
+      "psnr_naive_agent": 32.374,
+      "psnr_naive_prompt": 29.656,
+      "fair_winner": "prompt"
+    },
+    {
+      "scene": "bonsai",
+      "mean_iou": 0.605,
+      "views_used": 26,
+      "views_total": 37,
+      "views_excluded": 11,
+      "psnr_fg_agent": 13.563,
+      "psnr_fg_prompt": 17.303,
+      "rmse_fg_agent": 0.2231,
+      "rmse_fg_prompt": 0.1487,
+      "psnr_naive_agent": 24.094,
+      "psnr_naive_prompt": 25.511,
+      "fair_winner": "prompt"
+    },
+    {
+      "scene": "kitchen",
+      "mean_iou": 0.934,
+      "views_used": 35,
+      "views_total": 35,
+      "views_excluded": 0,
+      "psnr_fg_agent": 21.687,
+      "psnr_fg_prompt": 26.758,
+      "rmse_fg_agent": 0.0827,
+      "rmse_fg_prompt": 0.0468,
+      "psnr_naive_agent": 32.246,
+      "psnr_naive_prompt": 31.414,
+      "fair_winner": "prompt"
+    }
+  ],
+  "mean_psnr_fg_agent": 17.423,
+  "mean_psnr_fg_prompt": 21.784,
+  "mean_iou": 0.762,
+  "naive_mean_agent": 27.18,
+  "naive_mean_prompt": 27.79,
+  "method": "intersection-foreground PSNR/RMSE vs original unmasked GT; views with <0.5% shared foreground excluded"
+}

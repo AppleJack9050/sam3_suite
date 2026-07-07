@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//mnt/windows/sam3_cmp_data/logs/**)",
+      "Bash(awk ' *)"
+    ]
+  }
+}
