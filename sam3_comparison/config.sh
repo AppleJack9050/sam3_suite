@@ -5,7 +5,11 @@
 set -euo pipefail
 
 # --- locations -------------------------------------------------------------
-export CMP_ROOT="${CMP_ROOT:-/home/otter77/git_project/sam3_comparsion}"
+# In the sam3_suite monorepo, this file lives at <repo>/sam3_comparison/config.sh,
+# with sam3_prompt/ and sam3_agent/ as sibling subfolders. Default CMP_ROOT to this
+# script's own directory so paths resolve wherever the monorepo is cloned.
+_CFG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export CMP_ROOT="${CMP_ROOT:-$_CFG_DIR}"
 export DATA_ROOT="${DATA_ROOT:-/mnt/windows/sam3_cmp_data}"
 export DATASET_ROOT="${DATASET_ROOT:-$DATA_ROOT/datasets}"   # <scene>/images, <scene>/sparse/0
 export WORK_ROOT="${WORK_ROOT:-$DATA_ROOT/work}"             # masked variants + runs/
@@ -14,8 +18,10 @@ export LOG_DIR="${LOG_DIR:-$DATA_ROOT/logs}"
 mkdir -p "$DATASET_ROOT" "$WORK_ROOT" "$DOWNLOAD_DIR" "$LOG_DIR" "$WORK_ROOT/runs"
 
 # --- source repos ----------------------------------------------------------
-export SAM3_PROMPT_REPO="${SAM3_PROMPT_REPO:-/home/otter77/git_project/sam3_prompt}"
-export SAM3_AGENT_REPO="${SAM3_AGENT_REPO:-/home/otter77/git_project/sam3_agent}"
+# sam3_prompt and sam3_agent are now sibling subfolders in the sam3_suite monorepo.
+export SAM3_PROMPT_REPO="${SAM3_PROMPT_REPO:-$CMP_ROOT/../sam3_prompt}"
+export SAM3_AGENT_REPO="${SAM3_AGENT_REPO:-$CMP_ROOT/../sam3_agent}"
+# gsplat_eval / colmap_split live outside this monorepo — override via env as needed.
 export GSPLAT_REPO="${GSPLAT_REPO:-/home/otter77/git_project/gsplat_eval}"
 
 # --- conda envs ------------------------------------------------------------
