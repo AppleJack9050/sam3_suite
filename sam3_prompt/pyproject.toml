@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sam3_prompt"
+version = "0.1.0"
+description = "Text-prompted region removal: SAM 3 segments by concept, LaMa inpaints the hole."
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pillow",
+    "opencv-python",
+    "transformers>=4.58,<6",
+    "accelerate",
+    "huggingface_hub",
+]
+
+[project.scripts]
+sam3-remove = "sam3_prompt.cli:remove_main"
+sam3-segment = "sam3_prompt.cli:segment_main"
+sam3-extract = "sam3_prompt.cli:extract_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
